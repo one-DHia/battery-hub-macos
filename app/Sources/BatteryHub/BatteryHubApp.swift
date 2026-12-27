@@ -1,8 +1,33 @@
 import AppKit
 import SwiftUI
 
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    var shouldCloseToBackground: () -> Bool = { true }
+    var onHiddenToBackground: () -> Void = {}
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func attach(to window: NSWindow) {
+        if window.delegate !== self {
+            window.delegate = self
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if shouldCloseToBackground() {
+            sender.orderOut(nil)
+            onHiddenToBackground()
+            return false
+        }
+        return true
+    }
+}
+
 @main
 struct BatteryHubApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
     @Environment(\.openWindow) private var openWindow
 
@@ -19,7 +44,7 @@ struct BatteryHubApp: App {
                     ContentUnavailableView(
                         "Select a device",
                         systemImage: "battery.100",
-                        description: Text("Click a device card to inspect its 24h and 7d battery history.")
+                        description: Text("Click a device card to inspect its 6h, 24h, and 7d battery history.")
                     )
                 }
             }
@@ -34,14 +59,26 @@ struct BatteryHubApp: App {
                 SettingsView(model: model)
             }
             .onAppear {
+                appDelegate.shouldCloseToBackground = { [weak model] in
+                    guard let model else { return true }
+                    return model.state.settings.closeToTray && model.state.settings.trayEnabled
+                }
+                appDelegate.onHiddenToBackground = { [weak model] in
+                    model?.applyActivationPolicy(windowVisible: false)
+                }
+                if let win = NSApp.windows.first(where: { $0.title == "Battery Hub" }) {
+                    appDelegate.attach(to: win)
+                }
                 model.bootstrap {
                     NSApp.setActivationPolicy(.regular)
-                    openWindow(id: "dashboard")
+                    if let win = NSApp.windows.first(where: { $0.title == "Battery Hub" }) {
+                        appDelegate.attach(to: win)
+                        win.makeKeyAndOrderFront(nil)
+                    } else {
+                        openWindow(id: "dashboard")
+                    }
                     NSApp.activate(ignoringOtherApps: true)
                 }
-            }
-            .onDisappear {
-                model.applyActivationPolicy(windowVisible: false)
             }
             .onOpenURL { url in
                 model.handleDeepLink(url)
