@@ -42,10 +42,10 @@ final class BluetoothBatteries: NSObject, CBCentralManagerDelegate, CBPeripheral
         for dev in devices where dev.isConnected() {
             let name = dev.name ?? "Bluetooth Device"
             let addr = dev.addressString
-            // IOBluetooth exposes Apple/HFP battery percentage on many headsets via private KVC keys safely.
+            // IOBluetooth exposes batteryPercentSingle = 0 when a device doesn't actually report it via HFP.
             let rawLevel: Int? = (dev.value(forKey: "batteryPercentSingle") as? Int)
                 ?? (dev.value(forKey: "batteryPercentLeft") as? Int)
-            if let level = rawLevel, (0...100).contains(level) {
+            if let level = rawLevel, (1...100).contains(level) {
                 let id = "bt:\((addr ?? name).lowercased())"
                 readings.append(ExternalReading(
                     id: id,

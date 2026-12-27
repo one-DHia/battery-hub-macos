@@ -77,9 +77,12 @@ impl BatteryHubEngine {
             .parent()
             .map(|p| p.join("widget-snapshot.json"))
             .unwrap_or_else(default_snapshot_path);
+        let mut store = Store::open(store_pb);
+        deduplicate_store(&mut store);
+        let _ = store.save_if_dirty();
         Arc::new(Self {
             inner: Arc::new(Mutex::new(Inner {
-                store: Store::open(store_pb),
+                store,
                 alerts: AlertTracker::new(),
                 scanner: None,
                 observer: None,
@@ -168,10 +171,34 @@ impl BatteryHubEngine {
             let mut inner = self.inner.lock().unwrap();
             let settings = inner.store.get_settings().clone();
             for ext in readings {
-                let mut rec = inner.store.get_device(&ext.id).cloned().unwrap_or_else(|| {
+                // Reject spurious 0% reports from passive bluetooth-native sources (e.g. IOBluetooth KVC default 0).
+                if ext.transport == "bluetooth-native" && ext.capacity == 0 && ext.charging != Some(true) {
+                    continue;
+                }
+                let incoming_identity = compute_identity_key(
+                    None,
+                    ext.mac_address.as_deref(),
+                    ext.bluetooth_uuid.as_deref(),
+                );
+                let norm_name = normalize_product_name(&ext.product);
+                // Match an existing card by id, unique identity, or exact normalized product name
+                // so a device seen over HID + IOBluetooth + CoreBluetooth GATT stays ONE card.
+                let matched_id = inner.store.get_device(&ext.id).map(|d| d.id.clone()).or_else(|| {
+                    inner.store.get_devices().into_iter().find(|d| {
+                        if let (Some(ka), Some(kb)) = (d.identity.as_deref(), incoming_identity.as_deref()) {
+                            if ka == kb {
+                                return true;
+                            }
+                        }
+                        !norm_name.is_empty() && normalize_product_name(&d.product) == norm_name
+                    }).map(|d| d.id)
+                });
+                let target_id = matched_id.unwrap_or_else(|| ext.id.clone());
+
+                let mut rec = inner.store.get_device(&target_id).cloned().unwrap_or_else(|| {
                     let order = inner.store.get_devices().len() as i32;
                     DeviceRecord {
-                        id: ext.id.clone(),
+                        id: target_id.clone(),
                         product: ext.product.clone(),
                         manufacturer: ext.manufacturer.clone(),
                         driver_id: ext.transport.clone(),
@@ -179,11 +206,7 @@ impl BatteryHubEngine {
                         vendor_id: ext.vendor_id,
                         product_id: ext.product_id,
                         transport: ext.transport.clone(),
-                        identity: compute_identity_key(
-                            None,
-                            ext.mac_address.as_deref(),
-                            ext.bluetooth_uuid.as_deref(),
-                        ),
+                        identity: incoming_identity.clone(),
                         device_type: ext.device_type.clone(),
                         custom_name: None,
                         custom_icon: None,
@@ -207,16 +230,17 @@ impl BatteryHubEngine {
                 let away = rec.status != "ok";
                 let charging = ext.charging.unwrap_or(false);
                 let cap = ext.capacity.min(100);
+                // Prefer live GATT / higher-priority transport over a stale/permission-denied HID slot.
                 rec.product = ext.product;
+                if rec.transport == "hid" && rec.last_reading.is_none() || ext.transport == "ble-gatt" {
+                    rec.transport = ext.transport.clone();
+                    rec.driver_id = ext.transport.clone();
+                }
                 if rec.device_type.is_none() {
                     rec.device_type = ext.device_type;
                 }
                 if rec.identity.is_none() {
-                    rec.identity = compute_identity_key(
-                        None,
-                        ext.mac_address.as_deref(),
-                        ext.bluetooth_uuid.as_deref(),
-                    );
+                    rec.identity = incoming_identity;
                 }
                 rec.last_reading = Some(Reading {
                     capacity: cap,
@@ -232,6 +256,7 @@ impl BatteryHubEngine {
                 fired_alerts.extend(evs);
                 inner.store.upsert_device(rec);
             }
+            deduplicate_store(&mut inner.store);
             let _ = inner.store.save_if_dirty();
             let s = build_state(&inner.store);
             let _ = write_snapshot(&inner.snapshot_path, &s.devices, s.updated_at_ms);
@@ -522,6 +547,67 @@ impl BatteryHubEngine {
     }
 }
 
+fn normalize_product_name(name: &str) -> String {
+    name.trim()
+        .to_ascii_lowercase()
+        .replace('_', " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn route_score(d: &DeviceRecord) -> (u8, u8, usize) {
+    let has_valid_reading = match d.last_reading.as_ref() {
+        Some(r) if r.capacity > 0 || r.charging == Some(true) => 2,
+        Some(_) => 1,
+        None => 0,
+    };
+    let transport_rank = match d.transport.as_str() {
+        "ble-gatt" => 3,
+        "system" => 3,
+        "bluetooth-native" => 2,
+        "hid" if d.status == "ok" => 3,
+        _ => 1,
+    };
+    (has_valid_reading, transport_rank, d.history.len())
+}
+
+/// Automatically folds duplicate cards that represent the same physical device across
+/// HID, IOBluetooth, and CoreBluetooth GATT (e.g. "Accs up" appearing 3 times).
+fn deduplicate_store(store: &mut Store) {
+    let devices = store.get_devices();
+    let mut groups: std::collections::BTreeMap<String, Vec<DeviceRecord>> = std::collections::BTreeMap::new();
+    for d in devices {
+        let key = if let Some(id) = d.identity.as_deref().filter(|s| !s.is_empty()) {
+            // Still group by normalized name if a device is seen across BLE UUID + IOKit MAC
+            let norm = normalize_product_name(&d.product);
+            if !norm.is_empty() && norm != "bluetooth device" && norm != "ble device" {
+                format!("name:{norm}")
+            } else {
+                id.to_string()
+            }
+        } else {
+            let norm = normalize_product_name(&d.product);
+            if !norm.is_empty() && norm != "bluetooth device" && norm != "ble device" {
+                format!("name:{norm}")
+            } else {
+                format!("id:{}", d.id)
+            }
+        };
+        groups.entry(key).or_default().push(d);
+    }
+    for (_key, mut group) in groups {
+        if group.len() < 2 {
+            continue;
+        }
+        group.sort_by(|a, b| route_score(b).cmp(&route_score(a)));
+        let keep_id = group[0].id.clone();
+        for dup in group.into_iter().skip(1) {
+            store.merge_devices(&keep_id, &dup.id);
+        }
+    }
+}
+
 fn build_state(store: &Store) -> EngineState {
     let settings = store.get_settings().clone();
     let mut devices: Vec<DeviceView> = store
@@ -687,6 +773,52 @@ mod tests {
         let diag = engine.run_local_diagnostics("poweredOn".into(), true);
         assert!(diag.store_ok);
         assert_eq!(diag.tracked_device_count, 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_deduplicates_same_device_across_transports_and_ignores_bogus_bt_zero() {
+        let dir = std::env::temp_dir().join("bh-engine-dedup");
+        let _ = std::fs::remove_dir_all(&dir);
+        let engine = BatteryHubEngine::with_store_path(dir.join("battery-hub.json").to_string_lossy().into_owned());
+
+        // Bogus 0% from passive IOBluetooth is ignored.
+        engine.ingest_external_readings(vec![ExternalReading {
+            id: "bt:aa:bb".into(),
+            product: "Accs up".into(),
+            manufacturer: None,
+            transport: "bluetooth-native".into(),
+            device_type: Some("mouse".into()),
+            bluetooth_uuid: None,
+            mac_address: Some("aa:bb:cc:dd:ee:ff".into()),
+            vendor_id: None,
+            product_id: None,
+            capacity: 0,
+            charging: None,
+            voltage_mv: None,
+        }]);
+        assert_eq!(engine.get_state().devices.len(), 0);
+
+        // Real 71% from CoreBluetooth GATT is kept as ONE card.
+        engine.ingest_external_readings(vec![ExternalReading {
+            id: "ble:1234-uuid".into(),
+            product: "Accs up".into(),
+            manufacturer: None,
+            transport: "ble-gatt".into(),
+            device_type: Some("mouse".into()),
+            bluetooth_uuid: Some("1234-UUID".into()),
+            mac_address: None,
+            vendor_id: None,
+            product_id: None,
+            capacity: 71,
+            charging: None,
+            voltage_mv: None,
+        }]);
+        let st = engine.get_state();
+        assert_eq!(st.devices.len(), 1);
+        assert_eq!(st.devices[0].record.last_reading.as_ref().unwrap().capacity, 71);
+        assert_eq!(st.devices[0].record.transport, "ble-gatt");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

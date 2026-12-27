@@ -21,7 +21,8 @@ enum SystemBatteries {
                     continue
                 }
                 let pct = max(0, min(100, Int((Double(current) / Double(maxCap)) * 100.0)))
-                let name = (desc[kIOPSNameKey as String] as? String) ?? "System Battery"
+                let rawName = (desc[kIOPSNameKey as String] as? String) ?? "System Battery"
+                let name = rawName.hasPrefix("InternalBattery") ? "MacBook Battery" : rawName
                 let typeStr = (desc[kIOPSTypeKey as String] as? String) ?? ""
                 let charging = (desc[kIOPSIsChargingKey as String] as? Bool) ?? false
                 let serial = desc[kIOPSHardwareSerialNumberKey as String] as? String

@@ -44,7 +44,7 @@ struct DashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if !visibleDevices.isEmpty {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             SummaryPillView(
                                 icon: "square.grid.2x2.fill",
                                 title: "Devices",
@@ -53,13 +53,13 @@ struct DashboardView: View {
                             )
                             SummaryPillView(
                                 icon: "gauge.medium",
-                                title: "Average",
+                                title: "Avg",
                                 value: averagePercent,
                                 tint: .green
                             )
                             SummaryPillView(
                                 icon: "bolt.fill",
-                                title: L10n.tr("charging", lang: lang),
+                                title: "Charge",
                                 value: "\(chargingCount)",
                                 tint: .cyan
                             )

@@ -39,7 +39,10 @@ struct DeviceCardView: View {
                         }
 
                         if offline {
-                            Text(device.record.lastError ?? L10n.tr("offline", lang: lang))
+                            let msg = (device.record.lastError ?? "").lowercased().contains("not permitted")
+                                ? "Needs Input Monitoring permission"
+                                : (device.record.lastError ?? L10n.tr("offline", lang: lang))
+                            Text(msg)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else if charging {
