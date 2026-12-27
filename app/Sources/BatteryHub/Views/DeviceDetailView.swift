@@ -296,6 +296,11 @@ struct DeviceDetailView: View {
                             .stroke(.primary.opacity(0.06), lineWidth: 1)
                     )
 
+                    // MacBook Health Dashboard + Live Power Flow + Top Energy Apps (Juicy-style)
+                    if device.record.deviceType == "laptop", let health = model.macHealth {
+                        MacPowerHealthView(health: health, energyApps: model.energyApps)
+                    }
+
                     // Per-device alert override
                     VStack(alignment: .leading, spacing: 12) {
                         Label("Alert Settings", systemImage: "bell.badge.fill")

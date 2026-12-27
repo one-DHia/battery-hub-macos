@@ -42,8 +42,21 @@ final class MenuBarManager: NSObject {
                 listItem = item
             }
             if let lowest = visible.compactMap({ $0.record.lastReading?.capacity }).min() {
-                listItem?.button?.image = renderBatteryIcon(percent: Int(lowest), charging: false, showType: nil)
-                listItem?.button?.title = " \(lowest)%"
+                switch model.menuBarStyle {
+                case "iconOnly":
+                    listItem?.button?.image = renderBatteryIcon(percent: Int(lowest), charging: false, showType: nil)
+                    listItem?.button?.title = ""
+                case "percentOnly":
+                    listItem?.button?.image = nil
+                    listItem?.button?.title = "\(lowest)%"
+                case "timeLeft":
+                    let timeStr = visible.compactMap({ $0.estimate.hoursLeft }).min().map { formatDuration($0) } ?? "\(lowest)%"
+                    listItem?.button?.image = renderBatteryIcon(percent: Int(lowest), charging: false, showType: nil)
+                    listItem?.button?.title = " \(timeStr)"
+                default:
+                    listItem?.button?.image = renderBatteryIcon(percent: Int(lowest), charging: false, showType: nil)
+                    listItem?.button?.title = " \(lowest)%"
+                }
             } else {
                 listItem?.button?.image = NSImage(systemSymbolName: "battery.100", accessibilityDescription: "Battery Hub")
                 listItem?.button?.title = ""

@@ -57,6 +57,30 @@ struct SettingsView: View {
 
                 Section("Notifications") {
                     Toggle("Enable alerts", isOn: binding(\.notifyEnabled))
+                    Toggle("Floating screen-edge overlay alerts", isOn: Binding(
+                        get: { model.overlayAlertsEnabled },
+                        set: { model.overlayAlertsEnabled = $0; model.saveJuicyPreferences() }
+                    ))
+                    Toggle("Keep overlay until dismissed", isOn: Binding(
+                        get: { model.persistentOverlay },
+                        set: { model.persistentOverlay = $0; model.saveJuicyPreferences() }
+                    ))
+                    Toggle("Charge-care high-battery alert", isOn: Binding(
+                        get: { model.highChargeAlertEnabled },
+                        set: { model.highChargeAlertEnabled = $0; model.saveJuicyPreferences() }
+                    ))
+                    Stepper(
+                        "High-battery alert target: \(model.highChargeThreshold)%",
+                        value: Binding(
+                            get: { model.highChargeThreshold },
+                            set: { model.highChargeThreshold = max(60, min(100, $0)); model.saveJuicyPreferences() }
+                        ),
+                        in: 60...100,
+                        step: 5
+                    )
+                    Button("Preview Overlay Alert") {
+                        model.testOverlayAlert()
+                    }
                     Stepper(
                         "Low-battery threshold: \(model.state.settings.notifyThreshold)%",
                         value: Binding(
@@ -80,6 +104,15 @@ struct SettingsView: View {
                     Picker("Menu bar mode", selection: binding(\.trayMode)) {
                         Text("Single icon + flyout").tag(TrayMode.list)
                         Text("One icon per device").tag(TrayMode.perDevice)
+                    }
+                    Picker("Icon style", selection: Binding(
+                        get: { model.menuBarStyle },
+                        set: { model.menuBarStyle = $0; model.saveJuicyPreferences() }
+                    )) {
+                        Text("Battery + %").tag("iconAndPercent")
+                        Text("Minimalist icon only").tag("iconOnly")
+                        Text("Percentage only").tag("percentOnly")
+                        Text("Battery + Time left").tag("timeLeft")
                     }
                     Toggle("Show device type icon", isOn: binding(\.trayShowType))
                     Toggle("Close to menu bar", isOn: binding(\.closeToTray))
