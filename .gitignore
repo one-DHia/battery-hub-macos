@@ -1,0 +1,20 @@
+# Rust
+/target/
+
+# SwiftPM / Xcode
+/app/.build/
+/app/.swiftpm/
+/app/Sources/BatteryHub/Generated/
+/app/Sources/battery_hub_coreFFI/include/
+/app/Sources/battery_hub_coreFFI/shim.c
+*.xcodeproj
+DerivedData/
+
+# Build outputs (keep dist/*.dmg out of git source tree if uploading to GitHub Releases)
+/dist/*.app
+/dist/*.dmg
+/dist/*.sha256
+
+# macOS
+.DS_Store
+*.swp

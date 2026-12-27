@@ -1,0 +1,163 @@
+import Foundation
+
+/// Lightweight 6-language string catalog extracted for Battery Hub macOS
+/// (en, es, zh, he [RTL], pt, ru).
+enum L10n {
+    static func tr(_ key: String, lang: String) -> String {
+        let code = lang == "system"
+            ? (Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "en")
+            : String(lang.prefix(2).lowercased())
+        return table[code]?[key] ?? table["en"]?[key] ?? key
+    }
+
+    private static let table: [String: [String: String]] = [
+        "en": [
+            "app_title": "Battery Hub",
+            "add_device": "Add Device",
+            "settings": "Settings",
+            "refresh": "Refresh",
+            "no_devices": "No devices tracked yet",
+            "no_devices_sub": "Plug in a wireless receiver, connect Bluetooth, or add a device.",
+            "charging": "Charging",
+            "offline": "Asleep or off",
+            "time_left": "left",
+            "hidden_devices": "Hidden Devices",
+            "rename": "Rename",
+            "hide": "Hide",
+            "unhide": "Unhide",
+            "remove": "Remove",
+            "diagnostics": "Local Diagnostics",
+            "run_diagnostics": "Check for problems",
+            "open_dashboard": "Open Dashboard",
+            "quit": "Quit",
+            "supported": "Supported",
+            "setup": "Set up",
+            "add": "Add",
+        ],
+        "es": [
+            "app_title": "Battery Hub",
+            "add_device": "Añadir dispositivo",
+            "settings": "Ajustes",
+            "refresh": "Actualizar",
+            "no_devices": "Sin dispositivos todavía",
+            "no_devices_sub": "Conecta un receptor inalámbrico, Bluetooth o añade un dispositivo.",
+            "charging": "Cargando",
+            "offline": "En reposo o apagado",
+            "time_left": "restante",
+            "hidden_devices": "Dispositivos ocultos",
+            "rename": "Renombrar",
+            "hide": "Ocultar",
+            "unhide": "Mostrar",
+            "remove": "Eliminar",
+            "diagnostics": "Diagnóstico local",
+            "run_diagnostics": "Buscar problemas",
+            "open_dashboard": "Abrir panel",
+            "quit": "Salir",
+            "supported": "Compatible",
+            "setup": "Configurar",
+            "add": "Añadir",
+        ],
+        "zh": [
+            "app_title": "Battery Hub",
+            "add_device": "添加设备",
+            "settings": "设置",
+            "refresh": "刷新",
+            "no_devices": "暂未添加设备",
+            "no_devices_sub": "插入无线接收器、连接蓝牙或手动添加设备。",
+            "charging": "充电中",
+            "offline": "休眠或已关机",
+            "time_left": "剩余",
+            "hidden_devices": "已隐藏设备",
+            "rename": "重命名",
+            "hide": "隐藏",
+            "unhide": "取消隐藏",
+            "remove": "移除",
+            "diagnostics": "本地诊断",
+            "run_diagnostics": "检查问题",
+            "open_dashboard": "打开主界面",
+            "quit": "退出",
+            "supported": "已支持",
+            "setup": "配置",
+            "add": "添加",
+        ],
+        "he": [
+            "app_title": "Battery Hub",
+            "add_device": "הוסף מכשיר",
+            "settings": "הגדרות",
+            "refresh": "רענן",
+            "no_devices": "אין מכשירים במעקב עדיין",
+            "no_devices_sub": "חבר מקלט אלחוטי, Bluetooth או הוסף מכשיר.",
+            "charging": "בטעינה",
+            "offline": "ישן או כבוי",
+            "time_left": "נותר",
+            "hidden_devices": "מכשירים מוסתרים",
+            "rename": "שנה שם",
+            "hide": "הסתר",
+            "unhide": "הצג",
+            "remove": "הסר",
+            "diagnostics": "אבחון מקומי",
+            "run_diagnostics": "בדוק בעיות",
+            "open_dashboard": "פתח לוח בקרה",
+            "quit": "יציאה",
+            "supported": "נתמך",
+            "setup": "הגדר",
+            "add": "הוסף",
+        ],
+        "pt": [
+            "app_title": "Battery Hub",
+            "add_device": "Adicionar dispositivo",
+            "settings": "Definições",
+            "refresh": "Atualizar",
+            "no_devices": "Nenhum dispositivo ainda",
+            "no_devices_sub": "Ligue um recetor sem fios, Bluetooth ou adicione um dispositivo.",
+            "charging": "A carregar",
+            "offline": "Em suspensão ou desligado",
+            "time_left": "restante",
+            "hidden_devices": "Dispositivos ocultos",
+            "rename": "Renomear",
+            "hide": "Ocultar",
+            "unhide": "Mostrar",
+            "remove": "Remover",
+            "diagnostics": "Diagnóstico local",
+            "run_diagnostics": "Verificar problemas",
+            "open_dashboard": "Abrir painel",
+            "quit": "Sair",
+            "supported": "Suportado",
+            "setup": "Configurar",
+            "add": "Adicionar",
+        ],
+        "ru": [
+            "app_title": "Battery Hub",
+            "add_device": "Добавить устройство",
+            "settings": "Настройки",
+            "refresh": "Обновить",
+            "no_devices": "Нет отслеживаемых устройств",
+            "no_devices_sub": "Подключите приёмник, Bluetooth или добавьте устройство.",
+            "charging": "Зарядка",
+            "offline": "Спит или выключено",
+            "time_left": "осталось",
+            "hidden_devices": "Скрытые устройства",
+            "rename": "Переименовать",
+            "hide": "Скрыть",
+            "unhide": "Показать",
+            "remove": "Удалить",
+            "diagnostics": "Локальная диагностика",
+            "run_diagnostics": "Проверить проблемы",
+            "open_dashboard": "Открыть панель",
+            "quit": "Выйти",
+            "supported": "Поддерживается",
+            "setup": "Настроить",
+            "add": "Добавить",
+        ],
+    ]
+}
+
+func formatDuration(_ hours: Double) -> String {
+    let whole = Int(hours.rounded())
+    if whole >= 24 {
+        let h = whole % 24
+        return h == 0 ? "\(whole / 24)d" : "\(whole / 24)d \(h)h"
+    }
+    let minutes = max(5, Int((hours * 60.0).rounded()))
+    return minutes < 60 ? "\(minutes)m" : "\(whole)h"
+}
