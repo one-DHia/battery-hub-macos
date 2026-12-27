@@ -145,7 +145,7 @@ impl Default for Settings {
             tray_mode: TrayMode::List,
             tray_show_type: true,
             close_to_tray: true,
-            launch_at_login: false,
+            launch_at_login: true,
             start_minimized: false,
             extra: HashMap::new(),
         }

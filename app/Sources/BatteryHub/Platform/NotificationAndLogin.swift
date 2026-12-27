@@ -34,15 +34,23 @@ enum NotificationManager {
 }
 
 enum LoginItemManager {
+    static var isRegistered: Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
     static func setEnabled(_ enabled: Bool) {
         do {
             if enabled {
-                try SMAppService.mainApp.register()
+                if SMAppService.mainApp.status != .enabled {
+                    try SMAppService.mainApp.register()
+                }
             } else {
-                try SMAppService.mainApp.unregister()
+                if SMAppService.mainApp.status == .enabled {
+                    try SMAppService.mainApp.unregister()
+                }
             }
         } catch {
-            // Non-fatal in ad-hoc dev builds
+            // Non-fatal in ad-hoc builds; user can also manage under System Settings > General > Login Items.
         }
     }
 }

@@ -14,6 +14,7 @@ DerivedData/
 /dist/*.app
 /dist/*.dmg
 /dist/*.sha256
+/dist/dmg-stage/
 
 # macOS
 .DS_Store

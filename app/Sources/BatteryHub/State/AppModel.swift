@@ -75,6 +75,7 @@ final class AppModel: ObservableObject, EngineObserver {
             menuBar = MenuBarManager(model: self, openDashboard: openDashboard)
         }
         NotificationManager.requestAuthorization()
+        LoginItemManager.setEnabled(state.settings.launchAtLogin)
         engine.start()
         usbWatcher.start()
         sleepWatcher.start()
