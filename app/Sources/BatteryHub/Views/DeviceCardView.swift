@@ -5,8 +5,10 @@ struct DeviceCardView: View {
     let compact: Bool
     let reduceMotion: Bool
     let lang: String
+    let airPodsTri: AirPodsTriBattery?
     let onTap: () -> Void
     let onRequestRename: () -> Void
+    let onRequestIcon: () -> Void
     let onHide: () -> Void
     let onRemove: () -> Void
 
@@ -34,12 +36,18 @@ struct DeviceCardView: View {
 
                     VStack(alignment: .leading, spacing: compact ? 2 : 5) {
                         HStack(spacing: 6) {
-                            Image(systemName: BatteryPalette.symbolName(for: device.record.customIcon ?? device.record.deviceType))
+                            Image(systemName: DeviceIconCatalog.symbol(for: device.record.customIcon ?? device.record.deviceType))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(tint)
                             Text(device.displayName)
                                 .font(compact ? .callout.weight(.semibold) : .headline)
                                 .lineLimit(1)
+                            Spacer(minLength: 4)
+                            let fresh = ReadingFreshness.classify(device: device)
+                            Circle()
+                                .fill(fresh.color)
+                                .frame(width: 6, height: 6)
+                                .help(fresh.label)
                         }
 
                         if offline {
@@ -74,7 +82,9 @@ struct DeviceCardView: View {
                 }
 
                 if !compact && !offline {
-                    if device.record.history.count >= 2 {
+                    if let tri = airPodsTri {
+                        AirPodsBreakdownView(tri: tri)
+                    } else if device.record.history.count >= 2 {
                         SparklineChartView(history: device.record.history, tint: tint)
                     } else if capacity != nil {
                         GeometryReader { geo in
@@ -123,6 +133,7 @@ struct DeviceCardView: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button(L10n.tr("rename", lang: lang), action: onRequestRename)
+            Button("Choose Icon (20)…", action: onRequestIcon)
             Button(device.record.hidden ? L10n.tr("unhide", lang: lang) : L10n.tr("hide", lang: lang), action: onHide)
             Divider()
             Button(L10n.tr("remove", lang: lang), role: .destructive, action: onRemove)

@@ -298,8 +298,64 @@ struct DeviceDetailView: View {
 
                     // MacBook Health Dashboard + Live Power Flow + Top Energy Apps (Juicy-style)
                     if device.record.deviceType == "laptop", let health = model.macHealth {
+                        if let cap = capacity, health.isCharging {
+                            let eta80 = ChargeEta.compute(health: health, currentCap: cap, target: 80)
+                            let eta100 = ChargeEta.compute(health: health, currentCap: cap, target: 100)
+                            if eta80 != nil || eta100 != nil {
+                                HStack(spacing: 12) {
+                                    if let e80 = eta80 {
+                                        StatTileView(icon: "battery.75", title: "80% target", value: "\(e80.minutesLeft)m (~\(e80.wallClockText))", tint: .cyan)
+                                    }
+                                    if let e100 = eta100 {
+                                        StatTileView(icon: "battery.100.bolt", title: "100% full", value: "\(e100.minutesLeft)m (~\(e100.wallClockText))", tint: .green)
+                                    }
+                                }
+                            }
+                        }
+                        if let wear = model.wearEstimate {
+                            HStack(spacing: 12) {
+                                StatTileView(icon: "calendar", title: "Monthly wear", value: String(format: "%.1f cyc/mo", wear.cyclesPerMonth), tint: .orange)
+                                StatTileView(icon: "chart.line.downtrend.xyaxis", title: "Est. mAh loss", value: "\(wear.mahPerMonth) mAh/mo", tint: .red)
+                            }
+                        }
                         MacPowerHealthView(health: health, energyApps: model.energyApps)
                     }
+
+                    // Feature 1: AirPods L/R/Case detail
+                    if let tri = model.airPodsTri[device.record.product.lowercased()] {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("AirPods Breakdown", systemImage: "airpodspro").font(.headline)
+                            AirPodsBreakdownView(tri: tri)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+
+                    // Feature 5: Fast Local AI Battery Forecast
+                    if let forecast = SmartForecast.compute(history: device.record.history, currentCap: capacity, charging: charging) {
+                        HStack(spacing: 14) {
+                            Image(systemName: forecast.isAnomaly ? "exclamationmark.triangle.fill" : "sparkles")
+                                .font(.title2)
+                                .foregroundStyle(forecast.isAnomaly ? .red : model.accentTheme.color)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(forecast.isAnomaly ? "Unusual Drain Detected" : "Smart Forecast (\(forecast.confidenceLabel))")
+                                    .font(.callout.weight(.semibold))
+                                Text(forecast.holdsAllDay
+                                     ? "Holds all day · Est. empty around \(forecast.emptyAtText) (\(String(format: "%.1f%%/h", forecast.drainPerHour)))"
+                                     : "Est. empty around \(forecast.emptyAtText) · \(String(format: "%.1f%%/h", forecast.drainPerHour))")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke((forecast.isAnomaly ? Color.red : model.accentTheme.color).opacity(0.28), lineWidth: 1))
+                    }
+
+                    // Feature 7: 28-Day Charge Heatmap
+                    ChargeHeatmapView(history: device.record.history, tint: model.accentTheme.color)
 
                     // Per-device alert override
                     VStack(alignment: .leading, spacing: 12) {

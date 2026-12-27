@@ -13,6 +13,7 @@ final class BluetoothBatteries: NSObject, CBCentralManagerDelegate, CBPeripheral
     private var central: CBCentralManager?
     private var peripherals: [UUID: CBPeripheral] = [:]
     private let onReadings: ([ExternalReading]) -> Void
+    var onAirPodsTriBattery: (([String: AirPodsTriBattery]) -> Void)?
     private(set) var authorizationStatus: String = "unknown"
 
     init(onReadings: @escaping ([ExternalReading]) -> Void) {
@@ -39,14 +40,28 @@ final class BluetoothBatteries: NSObject, CBCentralManagerDelegate, CBPeripheral
     func pollPassive() {
         guard let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return }
         var readings: [ExternalReading] = []
+        var triMap: [String: AirPodsTriBattery] = [:]
         for dev in devices where dev.isConnected() {
             let name = dev.name ?? "Bluetooth Device"
             let addr = dev.addressString
             // Guard KVC lookup with `responds(to:)` so macOS never throws NSUndefinedKeyException.
             let selSingle = NSSelectorFromString("batteryPercentSingle")
             let selLeft = NSSelectorFromString("batteryPercentLeft")
+            let selRight = NSSelectorFromString("batteryPercentRight")
+            let selCase = NSSelectorFromString("batteryPercentCase")
+            let leftVal = dev.responds(to: selLeft) ? dev.value(forKey: "batteryPercentLeft") as? Int : nil
+            let rightVal = dev.responds(to: selRight) ? dev.value(forKey: "batteryPercentRight") as? Int : nil
+            let caseVal = dev.responds(to: selCase) ? dev.value(forKey: "batteryPercentCase") as? Int : nil
+            if (leftVal ?? 0) > 0 || (rightVal ?? 0) > 0 || (caseVal ?? 0) > 0 {
+                triMap[name.lowercased()] = AirPodsTriBattery(
+                    left: leftVal.flatMap { (1...100).contains($0) ? $0 : nil },
+                    right: rightVal.flatMap { (1...100).contains($0) ? $0 : nil },
+                    caseLevel: caseVal.flatMap { (1...100).contains($0) ? $0 : nil }
+                )
+            }
             let rawLevel: Int? = (dev.responds(to: selSingle) ? dev.value(forKey: "batteryPercentSingle") as? Int : nil)
-                ?? (dev.responds(to: selLeft) ? dev.value(forKey: "batteryPercentLeft") as? Int : nil)
+                ?? leftVal
+                ?? rightVal
             if let level = rawLevel, (1...100).contains(level) {
                 let id = "bt:\((addr ?? name).lowercased())"
                 readings.append(ExternalReading(
@@ -64,6 +79,9 @@ final class BluetoothBatteries: NSObject, CBCentralManagerDelegate, CBPeripheral
                     voltageMv: nil
                 ))
             }
+        }
+        if !triMap.isEmpty {
+            onAirPodsTriBattery?(triMap)
         }
         if !readings.isEmpty {
             onReadings(readings)

@@ -32,9 +32,26 @@ final class AppModel: ObservableObject, EngineObserver {
     @Published var persistentOverlay: Bool = UserDefaults.standard.bool(forKey: "bh_persistentOverlay")
     @Published var menuBarStyle: String = UserDefaults.standard.string(forKey: "bh_menuBarStyle") ?? "iconAndPercent"
 
+    // 20-Feature Pack State
+    @Published var airPodsTri: [String: AirPodsTriBattery] = [:]
+    @Published var iconPickerDeviceId: String?
+    @Published var accentTheme: AppAccentTheme = AppAccentTheme(rawValue: UserDefaults.standard.string(forKey: "bh_accent") ?? "emerald") ?? .emerald
+    @Published var dynamicIslandEnabled: Bool = UserDefaults.standard.bool(forKey: "bh_dynamicIsland")
+    @Published var dockBadgeEnabled: Bool = UserDefaults.standard.object(forKey: "bh_dockBadge") as? Bool ?? true
+    @Published var listMode: Bool = UserDefaults.standard.bool(forKey: "bh_listMode")
+    @Published var showingTimeline = false
+    @Published var timelineEvents: [TimelineEvent] = []
+    @Published var wearEstimate: MonthlyWearEstimate?
+    @Published var showingSplash = true
+    @Published var showingOnboarding: Bool = !UserDefaults.standard.bool(forKey: "bh_onboardingDone")
+    @Published var onboardingStep = 0
+    @Published var draggingDeviceId: String?
+
     let bluetooth: BluetoothBatteries
     private let overlay = AlertOverlayManager()
+    private let dynamicIsland = DynamicIslandController()
     private var lastHighAlertFired = false
+    private var lastHeatAlertFired = false
     private let usbWatcher: UsbWatcher
     private let sleepWatcher: SleepWatcher
     private var menuBar: MenuBarManager?
@@ -66,6 +83,11 @@ final class AppModel: ObservableObject, EngineObserver {
             }
         }
         weakRef = self
+        self.bluetooth.onAirPodsTriBattery = { tri in
+            Task { @MainActor in
+                weakRef?.airPodsTri = tri
+            }
+        }
         eng.setObserver(observer: self)
     }
 
@@ -82,7 +104,14 @@ final class AppModel: ObservableObject, EngineObserver {
         bluetooth.start()
         pollSystemSources()
         menuBar?.update(settings: state.settings, devices: state.devices)
+        DockBadgeManager.update(enabled: dockBadgeEnabled, devices: state.devices)
+        dynamicIsland.setVisible(dynamicIslandEnabled, model: self)
         applyActivationPolicy(windowVisible: !state.settings.startMinimized)
+
+        // Launch loading animation on every app open
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) { [weak self] in
+            self?.showingSplash = false
+        }
 
         systemTimer?.invalidate()
         systemTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -102,11 +131,30 @@ final class AppModel: ObservableObject, EngineObserver {
     }
 
     func pollSystemSources() {
-        let readings = SystemBatteries.collect()
+        var readings = SystemBatteries.collect()
+        readings.append(contentsOf: ShortcutsBridge.collect())
         if !readings.isEmpty {
             engine.ingestExternalReadings(readings: readings)
         }
-        macHealth = MacBatteryHealth.read()
+        let h = MacBatteryHealth.read()
+        macHealth = h
+        if let h {
+            wearEstimate = HealthHistoryTracker.recordAndEstimate(h)
+            if h.temperatureC >= 40.0 && h.isCharging && !lastHeatAlertFired {
+                lastHeatAlertFired = true
+                appendTimeline("MacBook Battery", "Overheat warning (\(String(format: "%.1f°C", h.temperatureC))) while charging", kind: "heat")
+                if overlayAlertsEnabled {
+                    overlay.show(
+                        title: "Overheat Warning (\(String(format: "%.1f°C", h.temperatureC)))",
+                        subtitle: "MacBook battery is warm while charging.",
+                        tint: .red,
+                        persistent: persistentOverlay
+                    )
+                }
+            } else if h.temperatureC < 38.0 {
+                lastHeatAlertFired = false
+            }
+        }
         // Collect top energy apps off the main thread to keep UI snappy.
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let apps = EnergyInsights.topApps(limit: 6)
@@ -115,6 +163,45 @@ final class AppModel: ObservableObject, EngineObserver {
             }
         }
         checkHighChargeAlert(readings: readings)
+    }
+
+    func appendTimeline(_ deviceName: String, _ message: String, kind: String) {
+        let ev = TimelineEvent(
+            id: UUID().uuidString,
+            timestampMs: Int64(Date().timeIntervalSince1970 * 1000),
+            deviceName: deviceName,
+            message: message,
+            kind: kind
+        )
+        timelineEvents.append(ev)
+        if timelineEvents.count > 200 {
+            timelineEvents.removeFirst(timelineEvents.count - 200)
+        }
+    }
+
+    func completeOnboarding() {
+        UserDefaults.standard.set(true, forKey: "bh_onboardingDone")
+        showingOnboarding = false
+    }
+
+    func toggleDynamicIsland() {
+        dynamicIslandEnabled.toggle()
+        saveJuicyPreferences()
+    }
+
+    func moveDevice(fromId: String, toId: String) {
+        var ids = state.devices.map { $0.record.id }
+        guard fromId != toId,
+              let fromIdx = ids.firstIndex(of: fromId),
+              let toIdx = ids.firstIndex(of: toId) else {
+            return
+        }
+        let item = ids.remove(at: fromIdx)
+        ids.insert(item, at: toIdx)
+        var s = state.settings
+        s.sortMode = .manual
+        engine.updateSettings(settings: s)
+        engine.setDeviceOrder(orderedIds: ids)
     }
 
     private func checkHighChargeAlert(readings: [ExternalReading]) {
@@ -146,6 +233,12 @@ final class AppModel: ObservableObject, EngineObserver {
         UserDefaults.standard.set(overlayAlertsEnabled, forKey: "bh_overlayAlertsEnabled")
         UserDefaults.standard.set(persistentOverlay, forKey: "bh_persistentOverlay")
         UserDefaults.standard.set(menuBarStyle, forKey: "bh_menuBarStyle")
+        UserDefaults.standard.set(accentTheme.rawValue, forKey: "bh_accent")
+        UserDefaults.standard.set(dynamicIslandEnabled, forKey: "bh_dynamicIsland")
+        UserDefaults.standard.set(dockBadgeEnabled, forKey: "bh_dockBadge")
+        UserDefaults.standard.set(listMode, forKey: "bh_listMode")
+        DockBadgeManager.update(enabled: dockBadgeEnabled, devices: state.devices)
+        dynamicIsland.setVisible(dynamicIslandEnabled, model: self)
         menuBar?.update(settings: state.settings, devices: state.devices)
     }
 
@@ -233,12 +326,20 @@ final class AppModel: ObservableObject, EngineObserver {
         Task { @MainActor in
             self.state = state
             self.menuBar?.update(settings: state.settings, devices: state.devices)
+            DockBadgeManager.update(enabled: self.dockBadgeEnabled, devices: state.devices)
         }
     }
 
     nonisolated func onAlert(alert: AlertEvent) {
         Task { @MainActor in
             NotificationManager.send(alert)
+            let kindStr: String = switch alert.kind {
+            case .lowBattery: "low"
+            case .chargingStarted: "charge"
+            case .chargedFull: "full"
+            case .staleReading: "stale"
+            }
+            self.appendTimeline(alert.deviceName, "Alert: \(alert.kind) (\(alert.capacity ?? 0)%)", kind: kindStr)
             if self.overlayAlertsEnabled {
                 let (title, sub, tint): (String, String, Color) = switch alert.kind {
                 case .lowBattery:

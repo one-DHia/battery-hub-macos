@@ -53,6 +53,26 @@ struct SettingsView: View {
                         Text("Manual").tag(SortMode.manual)
                     }
                     Toggle("Reduce motion", isOn: binding(\.reduceMotion))
+                    Picker("Accent color", selection: Binding(
+                        get: { model.accentTheme },
+                        set: { model.accentTheme = $0; model.saveJuicyPreferences() }
+                    )) {
+                        ForEach(AppAccentTheme.allCases) { t in
+                            Text(t.label).tag(t)
+                        }
+                    }
+                    Toggle("Floating Dynamic Island pill (⌘D)", isOn: Binding(
+                        get: { model.dynamicIslandEnabled },
+                        set: { model.dynamicIslandEnabled = $0; model.saveJuicyPreferences() }
+                    ))
+                    Toggle("Dock badge (lowest %)", isOn: Binding(
+                        get: { model.dockBadgeEnabled },
+                        set: { model.dockBadgeEnabled = $0; model.saveJuicyPreferences() }
+                    ))
+                    Button("Replay Welcome Onboarding") {
+                        model.onboardingStep = 0
+                        model.showingOnboarding = true
+                    }
                 }
 
                 Section("Notifications") {
