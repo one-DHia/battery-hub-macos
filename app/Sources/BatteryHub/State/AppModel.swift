@@ -18,6 +18,7 @@ final class AppModel: ObservableObject, EngineObserver {
     // View-level UI state (stored here to avoid SwiftUIMacros @State plugin requirement on CLT)
     @Published var showHidden = false
     @Published var detailRangeHours: Int = 24
+    @Published var hoveredHistoryPoint: HistoryPoint?
     @Published var calibrationRealPercent: Int = 80
     @Published var renameTargetId: String?
     @Published var renameDraft: String = ""
@@ -27,6 +28,7 @@ final class AppModel: ObservableObject, EngineObserver {
     private let sleepWatcher: SleepWatcher
     private var menuBar: MenuBarManager?
     private var systemTimer: Timer?
+    private var usbDebounceWork: DispatchWorkItem?
     private var openDashboardHandler: (() -> Void)?
 
     init() {
@@ -42,7 +44,7 @@ final class AppModel: ObservableObject, EngineObserver {
         }
         self.usbWatcher = UsbWatcher {
             Task { @MainActor in
-                weakRef?.engine.onUsbChanged()
+                weakRef?.scheduleUsbRefresh()
             }
         }
         self.sleepWatcher = SleepWatcher {
@@ -98,6 +100,15 @@ final class AppModel: ObservableObject, EngineObserver {
         pollSystemSources()
         bluetooth.refreshActiveScan()
         engine.refreshNow()
+    }
+
+    func scheduleUsbRefresh() {
+        usbDebounceWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.engine.onUsbChanged()
+        }
+        usbDebounceWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
     }
 
     func handleDeepLink(_ url: URL) {

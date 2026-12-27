@@ -637,12 +637,27 @@ fn build_state(store: &Store) -> EngineState {
     }
 }
 
+fn lock_unpoison<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+static POLL_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
 fn poll_once(inner_arc: &Arc<Mutex<Inner>>, sessions: &Arc<SessionPool>) {
+    // Coalesce overlapping poll requests (e.g. rapid USB/wake/manual refresh).
+    if POLL_IN_FLIGHT.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            POLL_IN_FLIGHT.store(false, Ordering::SeqCst);
+        }
+    }
+    let _guard = Guard;
+
     let logical: Vec<LogicalDevice> = group_interfaces(sessions.api_device_list());
-    let tracked: Vec<DeviceRecord> = inner_arc
-        .lock()
-        .map(|g| g.store.get_devices())
-        .unwrap_or_default();
+    let tracked: Vec<DeviceRecord> = lock_unpoison(inner_arc).store.get_devices();
 
     let now = now_ms();
     let mut fired_alerts = Vec::new();

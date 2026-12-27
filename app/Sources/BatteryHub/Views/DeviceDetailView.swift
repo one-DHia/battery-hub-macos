@@ -16,12 +16,27 @@ struct DeviceDetailView: View {
         return device.record.history.filter { $0.t >= cutoff }
     }
 
+    private var minCap: Int? { filteredHistory.map { Int($0.c) }.min() }
+    private var maxCap: Int? { filteredHistory.map { Int($0.c) }.max() }
+    private var avgCap: Int? {
+        guard !filteredHistory.isEmpty else { return nil }
+        return filteredHistory.map { Int($0.c) }.reduce(0, +) / filteredHistory.count
+    }
+
     private func relativeTime(_ ms: Int64?) -> String {
         guard let ms else { return "—" }
         let date = Date(timeIntervalSince1970: Double(ms) / 1000.0)
         let fmt = RelativeDateTimeFormatter()
         fmt.unitsStyle = .abbreviated
         return fmt.localizedString(for: date, relativeTo: Date())
+    }
+
+    private func exactTime(_ ms: Int64) -> String {
+        let date = Date(timeIntervalSince1970: Double(ms) / 1000.0)
+        let fmt = DateFormatter()
+        fmt.dateStyle = .none
+        fmt.timeStyle = .short
+        return fmt.string(from: date)
     }
 
     var body: some View {
@@ -93,27 +108,99 @@ struct DeviceDetailView: View {
                         )
                     }
 
-                    // Rich Swift Charts history card
+                    // Rich interactive Swift Charts history card
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Label("Battery History", systemImage: "chart.xyaxis.line")
                                 .font(.headline)
                             Spacer()
+                            if let hovered = model.hoveredHistoryPoint {
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(hovered.ch != 0 ? Color.cyan : tint)
+                                        .frame(width: 7, height: 7)
+                                    Text("\(hovered.c)% · \(exactTime(hovered.t))")
+                                        .font(.caption.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(.primary)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(.primary.opacity(0.08), in: Capsule())
+                            }
                             Picker("Range", selection: $model.detailRangeHours) {
+                                Text("6h").tag(6)
                                 Text("24h").tag(24)
                                 Text("7d").tag(168)
                             }
                             .pickerStyle(.segmented)
-                            .frame(width: 120)
+                            .frame(width: 150)
                         }
 
-                        if filteredHistory.count < 2 {
+                        // Min / Avg / Max summary badges
+                        if let minC = minCap, let avgC = avgCap, let maxC = maxCap {
+                            HStack(spacing: 10) {
+                                Label("Min \(minC)%", systemImage: "arrow.down.right")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                Label("Avg \(avgC)%", systemImage: "equal")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                Label("Max \(maxC)%", systemImage: "arrow.up.right")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("\(filteredHistory.count) pts")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+
+                        if filteredHistory.isEmpty {
                             ContentUnavailableView(
-                                "Collecting history…",
+                                "Waiting for first reading…",
                                 systemImage: "chart.xyaxis.line",
-                                description: Text("Readings are logged automatically when the level changes or every 20 minutes.")
+                                description: Text("Battery readings appear automatically as your device reports.")
                             )
-                            .frame(height: 220)
+                            .frame(height: 230)
+                        } else if filteredHistory.count == 1, let only = filteredHistory.first {
+                            // Live baseline preview so a brand-new device already looks rich and informative.
+                            let tEnd = Date(timeIntervalSince1970: Double(only.t) / 1000.0)
+                            let tStart = tEnd.addingTimeInterval(-3600)
+                            Chart {
+                                AreaMark(x: .value("Time", tStart), y: .value("Battery", Int(only.c)))
+                                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.24), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                                AreaMark(x: .value("Time", tEnd), y: .value("Battery", Int(only.c)))
+                                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.24), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                                LineMark(x: .value("Time", tStart), y: .value("Battery", Int(only.c)))
+                                    .foregroundStyle(tint.opacity(0.45))
+                                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                                LineMark(x: .value("Time", tEnd), y: .value("Battery", Int(only.c)))
+                                    .foregroundStyle(tint.opacity(0.45))
+                                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                                PointMark(x: .value("Time", tEnd), y: .value("Battery", Int(only.c)))
+                                    .symbolSize(60)
+                                    .foregroundStyle(tint)
+                                    .annotation(position: .top) {
+                                        Text("\(only.c)% · Live")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(tint)
+                                    }
+                                RuleMark(y: .value("Threshold", threshold))
+                                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                                    .foregroundStyle(Color.red.opacity(0.5))
+                            }
+                            .chartYScale(domain: 0...100)
+                            .chartYAxis {
+                                AxisMarks(values: [0, 25, 50, 75, 100]) { val in
+                                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                                    AxisValueLabel {
+                                        if let v = val.as(Int.self) {
+                                            Text("\(v)%").font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                            .frame(height: 230)
                         } else {
                             Chart {
                                 ForEach(filteredHistory, id: \.t) { pt in
@@ -124,7 +211,7 @@ struct DeviceDetailView: View {
                                     )
                                     .foregroundStyle(
                                         LinearGradient(
-                                            colors: [tint.opacity(0.32), tint.opacity(0.02)],
+                                            colors: [tint.opacity(0.34), tint.opacity(0.02)],
                                             startPoint: .top,
                                             endPoint: .bottom
                                         )
@@ -139,14 +226,24 @@ struct DeviceDetailView: View {
                                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                                     .interpolationMethod(.catmullRom)
 
-                                    if filteredHistory.count <= 28 {
+                                    if filteredHistory.count <= 32 {
                                         PointMark(
                                             x: .value("Time", date),
                                             y: .value("Battery", Int(pt.c))
                                         )
-                                        .symbolSize(28)
+                                        .symbolSize(26)
                                         .foregroundStyle(pt.ch != 0 ? Color.cyan : tint)
                                     }
+                                }
+
+                                if let hovered = model.hoveredHistoryPoint {
+                                    let hDate = Date(timeIntervalSince1970: Double(hovered.t) / 1000.0)
+                                    RuleMark(x: .value("Hover", hDate))
+                                        .foregroundStyle(.primary.opacity(0.25))
+                                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                    PointMark(x: .value("Hover", hDate), y: .value("Battery", Int(hovered.c)))
+                                        .symbolSize(70)
+                                        .foregroundStyle(hovered.ch != 0 ? Color.cyan : tint)
                                 }
 
                                 RuleMark(y: .value("Threshold", threshold))
@@ -167,6 +264,26 @@ struct DeviceDetailView: View {
                                             Text("\(v)%").font(.caption2).foregroundStyle(.secondary)
                                         }
                                     }
+                                }
+                            }
+                            .chartOverlay { proxy in
+                                GeometryReader { _ in
+                                    Rectangle()
+                                        .fill(.clear)
+                                        .contentShape(Rectangle())
+                                        .onContinuousHover { phase in
+                                            switch phase {
+                                            case .active(let loc):
+                                                if let date: Date = proxy.value(atX: loc.x) {
+                                                    let targetMs = Int64(date.timeIntervalSince1970 * 1000)
+                                                    model.hoveredHistoryPoint = filteredHistory.min(by: {
+                                                        abs($0.t - targetMs) < abs($1.t - targetMs)
+                                                    })
+                                                }
+                                            case .ended:
+                                                model.hoveredHistoryPoint = nil
+                                            }
+                                        }
                                 }
                             }
                             .frame(height: 230)
@@ -205,5 +322,6 @@ struct DeviceDetailView: View {
             }
         }
         .navigationTitle(device.displayName)
+        .onDisappear { model.hoveredHistoryPoint = nil }
     }
 }

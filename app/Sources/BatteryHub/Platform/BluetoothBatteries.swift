@@ -42,9 +42,11 @@ final class BluetoothBatteries: NSObject, CBCentralManagerDelegate, CBPeripheral
         for dev in devices where dev.isConnected() {
             let name = dev.name ?? "Bluetooth Device"
             let addr = dev.addressString
-            // IOBluetooth exposes batteryPercentSingle = 0 when a device doesn't actually report it via HFP.
-            let rawLevel: Int? = (dev.value(forKey: "batteryPercentSingle") as? Int)
-                ?? (dev.value(forKey: "batteryPercentLeft") as? Int)
+            // Guard KVC lookup with `responds(to:)` so macOS never throws NSUndefinedKeyException.
+            let selSingle = NSSelectorFromString("batteryPercentSingle")
+            let selLeft = NSSelectorFromString("batteryPercentLeft")
+            let rawLevel: Int? = (dev.responds(to: selSingle) ? dev.value(forKey: "batteryPercentSingle") as? Int : nil)
+                ?? (dev.responds(to: selLeft) ? dev.value(forKey: "batteryPercentLeft") as? Int : nil)
             if let level = rawLevel, (1...100).contains(level) {
                 let id = "bt:\((addr ?? name).lowercased())"
                 readings.append(ExternalReading(
@@ -112,6 +114,14 @@ final class BluetoothBatteries: NSObject, CBCentralManagerDelegate, CBPeripheral
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         peripheral.discoverServices([Self.batteryServiceUUID, Self.xppenServiceUUID])
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        peripherals.removeValue(forKey: peripheral.identifier)
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        peripherals.removeValue(forKey: peripheral.identifier)
     }
 
     // MARK: - CBPeripheralDelegate

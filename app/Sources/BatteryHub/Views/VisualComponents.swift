@@ -132,29 +132,37 @@ struct SparklineChartView: View {
     let tint: Color
 
     var body: some View {
-        let recent = Array(history.suffix(24))
-        if recent.count >= 2 {
-            Chart(recent, id: \.t) { pt in
-                let date = Date(timeIntervalSince1970: Double(pt.t) / 1000.0)
-                AreaMark(x: .value("T", date), y: .value("B", Int(pt.c)))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [tint.opacity(0.30), tint.opacity(0.02)],
-                            startPoint: .top,
-                            endPoint: .bottom
+        let recent = Array(history.suffix(28))
+        if recent.count >= 2, let last = recent.last {
+            Chart {
+                ForEach(recent, id: \.t) { pt in
+                    let date = Date(timeIntervalSince1970: Double(pt.t) / 1000.0)
+                    AreaMark(x: .value("T", date), y: .value("B", Int(pt.c)))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [tint.opacity(0.32), tint.opacity(0.02)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
                         )
-                    )
-                    .interpolationMethod(.catmullRom)
-                LineMark(x: .value("T", date), y: .value("B", Int(pt.c)))
-                    .foregroundStyle(tint)
-                    .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round))
-                    .interpolationMethod(.catmullRom)
+                        .interpolationMethod(.catmullRom)
+                    LineMark(x: .value("T", date), y: .value("B", Int(pt.c)))
+                        .foregroundStyle(pt.ch != 0 ? Color.cyan : tint)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .interpolationMethod(.catmullRom)
+                }
+                PointMark(
+                    x: .value("T", Date(timeIntervalSince1970: Double(last.t) / 1000.0)),
+                    y: .value("B", Int(last.c))
+                )
+                .symbolSize(26)
+                .foregroundStyle(last.ch != 0 ? Color.cyan : tint)
             }
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .chartYScale(domain: 0...100)
             .chartLegend(.hidden)
-            .frame(height: 26)
+            .frame(height: 30)
         }
     }
 }
