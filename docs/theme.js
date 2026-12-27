@@ -13,4 +13,11 @@
     root.setAttribute('data-theme', next);
     localStorage.setItem(key, next);
   };
+  window.copySha = (btn, text) => {
+    navigator.clipboard?.writeText(text).then(() => {
+      const prev = btn.getAttribute('data-label') || 'Copy';
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = prev; }, 1600);
+    });
+  };
 })();
