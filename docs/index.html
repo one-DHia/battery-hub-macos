@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battery Hub for macOS — Native Rust + SwiftUI Battery Monitor</title>
+  <meta name="description" content="Monitor every wireless mouse, keyboard, headset, controller, Bluetooth accessory, and your MacBook battery in one ultra-lightweight native macOS app. 100% offline." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-dot">⚡</span>
+        <span>Battery Hub</span>
+      </a>
+      <div class="nav-links">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#install">Install</a>
+        <a class="hide-sm" href="privacy.html">Privacy</a>
+        <a class="hide-sm" href="terms.html">Terms</a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/one-DHia/battery-hub-macos/releases/latest/download/Battery-Hub-macOS-2.1.4-arm64.dmg">Download DMG</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="hero container">
+      <div class="badge">● Native Rust + SwiftUI · macOS 14+ (Apple Silicon) · 100% Offline</div>
+      <h1>Every battery on your Mac, <span>in one tiny app.</span></h1>
+      <p>
+        Track live charge levels for your wireless mice, keyboards, headsets, controllers, Bluetooth devices, and MacBook health — with zero Electron, zero bloat, and zero tracking.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/one-DHia/battery-hub-macos/releases/latest/download/Battery-Hub-macOS-2.1.4-arm64.dmg">
+          ⬇ Download for macOS (.dmg)
+        </a>
+        <a class="btn btn-kofi" href="https://ko-fi.com/nbdhia" target="_blank" rel="noopener">
+          ☕ Support on Ko-fi
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/one-DHia/battery-hub-macos" target="_blank" rel="noopener">
+          GitHub Repo
+        </a>
+      </div>
+      <div class="meta">
+        Version <code>2.1.4</code> · <code>2.4 MB</code> DMG · <code>819 KB</code> native binary · Free &amp; Open Source (MIT)
+      </div>
+
+      <div class="showcase">
+        <img src="assets/preview.jpg" alt="Battery Hub for macOS dashboard and menu bar flyout preview" />
+      </div>
+    </header>
+
+    <section id="features" class="container">
+      <div class="section-title">
+        <h2>Everything you need. Nothing heavy.</h2>
+        <p>Built in Rust and native SwiftUI to feel right at home on macOS while keeping CPU and memory usage near zero.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="icon">◉</div>
+          <h3>All Devices in One Place</h3>
+          <p>41 auto-detected HID &amp; serial protocols (Logitech, Razer, SteelSeries, HyperX, Corsair, PlayStation, Nintendo…) plus passive &amp; active Bluetooth GATT.</p>
+        </div>
+        <div class="card">
+          <div class="icon">📈</div>
+          <h3>Interactive Charts</h3>
+          <p>Live 6h, 24h, and 7-day Swift Charts with hover crosshair, min/avg/max summary, alert threshold line, and card sparklines.</p>
+        </div>
+        <div class="card">
+          <div class="icon">❤️</div>
+          <h3>MacBook Health &amp; Power Flow</h3>
+          <p>Check battery health %, cycle count, temperature, voltage, live Watt flow (Adapter → Battery → Mac), and top energy-draining apps.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🔔</div>
+          <h3>Smart &amp; Overlay Alerts</h3>
+          <p>Low-battery alerts, 80% charge-care protection reminders, and sleek floating screen-edge overlay notifications with optional persistent dismiss.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🧭</div>
+          <h3>Menu Bar &amp; Background Mode</h3>
+          <p>Choose a single flyout icon or one live battery per device. Click × to hide to the menu bar, and launch automatically with macOS.</p>
+        </div>
+        <div class="card">
+          <div class="icon">🔒</div>
+          <h3>100% Offline &amp; Private</h3>
+          <p>No accounts, no cloud sync, no analytics, no telemetry. All history and settings stay locally on your Mac in an atomic JSON file.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="container">
+      <div class="section-title">
+        <h2>Install in 10 seconds</h2>
+        <p>Download the DMG installer and drag Battery Hub into Applications.</p>
+      </div>
+      <div class="install-grid">
+        <div class="card">
+          <div class="step-num">Step 1</div>
+          <h3>Download the DMG</h3>
+          <p>Grab <strong>Battery-Hub-macOS-2.1.4-arm64.dmg</strong> (2.4 MB) for Apple Silicon Macs (M1–M4, macOS 14+).</p>
+        </div>
+        <div class="card">
+          <div class="step-num">Step 2</div>
+          <h3>Drag to Applications</h3>
+          <p>Open the DMG file and drag <strong>Battery Hub</strong> onto the <strong>Applications</strong> folder shortcut.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">Step 3</div>
+          <h3>First launch</h3>
+          <p>Because it's a free personal build (not notarized), <strong>right-click → Open</strong> on first launch, or allow it in Privacy &amp; Security.</p>
+        </div>
+      </div>
+
+      <div class="sha-box">
+        <div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-bottom:4px;">SHA-256 Checksum (v2.1.4)</div>
+          <code id="sha256">a89b4fad6e2a8a0fb7a2583115853bced299433cec5dfb46ed81b33574e838bd</code>
+        </div>
+        <a class="btn btn-primary btn-sm" href="https://github.com/one-DHia/battery-hub-macos/releases/latest/download/Battery-Hub-macOS-2.1.4-arm64.dmg">Download DMG</a>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="card" style="text-align:center; padding:42px 24px;">
+        <h2 style="font-size:1.8rem; margin-bottom:10px;">Enjoying Battery Hub?</h2>
+        <p style="color:var(--muted); max-width:520px; margin:0 auto 24px;">
+          Battery Hub for macOS is completely free, open source, and offline. If it saves you time, you can buy me a coffee to support development.
+        </p>
+        <div class="hero-actions" style="margin-bottom:0;">
+          <a class="btn btn-kofi" href="https://ko-fi.com/nbdhia" target="_blank" rel="noopener">☕ Buy me a coffee on Ko-fi</a>
+          <a class="btn btn-secondary" href="https://www.dhianb.site" target="_blank" rel="noopener">Visit dhianb.site</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div class="maker">
+        Made by <a href="https://www.dhianb.site" target="_blank" rel="noopener">Dhia (www.dhianb.site)</a> · Based on open-source Battery Hub (MIT)
+      </div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Use</a>
+        <a href="https://ko-fi.com/nbdhia" target="_blank" rel="noopener">Ko-fi</a>
+        <a href="https://github.com/one-DHia/battery-hub-macos" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
