@@ -14,10 +14,14 @@ struct DeviceCardView: View {
     private var capacity: Int? { device.record.lastReading.map { Int($0.capacity) } }
     private var charging: Bool { device.record.lastReading?.charging ?? false }
     private var tint: Color { BatteryPalette.color(for: capacity, charging: charging, offline: offline) }
+    private var fillFraction: CGFloat {
+        guard let capacity, !offline else { return 0 }
+        return CGFloat(max(0, min(100, capacity))) / 100.0
+    }
 
     var body: some View {
         Button(action: onTap) {
-            VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+            VStack(alignment: .leading, spacing: compact ? 7 : 11) {
                 HStack(spacing: compact ? 10 : 14) {
                     ChargeRingView(
                         capacity: capacity,
@@ -28,11 +32,11 @@ struct DeviceCardView: View {
                         reduceMotion: reduceMotion
                     )
 
-                    VStack(alignment: .leading, spacing: compact ? 2 : 4) {
+                    VStack(alignment: .leading, spacing: compact ? 2 : 5) {
                         HStack(spacing: 6) {
                             Image(systemName: BatteryPalette.symbolName(for: device.record.customIcon ?? device.record.deviceType))
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(tint.opacity(0.9))
+                                .foregroundStyle(tint)
                             Text(device.displayName)
                                 .font(compact ? .callout.weight(.semibold) : .headline)
                                 .lineLimit(1)
@@ -40,14 +44,18 @@ struct DeviceCardView: View {
 
                         if offline {
                             let msg = (device.record.lastError ?? "").lowercased().contains("not permitted")
-                                ? "Needs Input Monitoring permission"
+                                ? "Needs Input Monitoring"
                                 : (device.record.lastError ?? L10n.tr("offline", lang: lang))
                             Text(msg)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(2)
                         } else if charging {
                             Label(L10n.tr("charging", lang: lang), systemImage: "bolt.fill")
-                                .font(.caption.weight(.medium))
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color.green.opacity(0.14), in: Capsule())
                                 .foregroundStyle(.green)
                         } else if let hours = device.estimate.hoursLeft {
                             Label("\(formatDuration(hours)) \(L10n.tr("time_left", lang: lang))", systemImage: "clock")
@@ -55,18 +63,30 @@ struct DeviceCardView: View {
                                 .foregroundStyle(.secondary)
                         } else {
                             Text(device.record.transport.uppercased())
-                                .font(.caption2.weight(.medium))
+                                .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(.primary.opacity(0.06), in: Capsule())
-                                .foregroundStyle(.secondary)
+                                .background(tint.opacity(0.12), in: Capsule())
+                                .foregroundStyle(tint.opacity(0.95))
                         }
                     }
                     Spacer(minLength: 0)
                 }
 
-                if !compact && device.record.history.count >= 2 && !offline {
-                    SparklineChartView(history: device.record.history, tint: tint)
+                if !compact && !offline {
+                    if device.record.history.count >= 2 {
+                        SparklineChartView(history: device.record.history, tint: tint)
+                    } else if capacity != nil {
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(tint.opacity(0.14))
+                                Capsule()
+                                    .fill(BatteryPalette.gradient(for: capacity, charging: charging, offline: offline))
+                                    .frame(width: max(8, geo.size.width * fillFraction))
+                            }
+                        }
+                        .frame(height: 5)
+                    }
                 }
             }
             .padding(compact ? 11 : 14)
@@ -77,7 +97,7 @@ struct DeviceCardView: View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [tint.opacity(offline ? 0.0 : 0.07), Color.clear],
+                                colors: [tint.opacity(offline ? 0.0 : 0.10), Color.clear],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -86,9 +106,19 @@ struct DeviceCardView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(offline ? Color.primary.opacity(0.06) : tint.opacity(0.18), lineWidth: 1)
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                offline ? Color.primary.opacity(0.08) : tint.opacity(0.32),
+                                Color.primary.opacity(0.05)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
             )
-            .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
+            .shadow(color: offline ? .black.opacity(0.06) : tint.opacity(0.10), radius: 10, y: 4)
         }
         .buttonStyle(.plain)
         .contextMenu {

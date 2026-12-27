@@ -46,16 +46,22 @@ struct AmbientBackdrop: View {
         ZStack {
             Color(nsColor: .windowBackgroundColor)
             RadialGradient(
-                colors: [Color.green.opacity(0.08), Color.clear],
+                colors: [Color(red: 0.16, green: 0.80, blue: 0.45).opacity(0.11), Color.clear],
                 center: .topLeading,
-                startRadius: 20,
-                endRadius: 520
+                startRadius: 10,
+                endRadius: 560
             )
             RadialGradient(
-                colors: [Color.blue.opacity(0.06), Color.clear],
+                colors: [Color(red: 0.10, green: 0.56, blue: 0.96).opacity(0.08), Color.clear],
                 center: .bottomTrailing,
-                startRadius: 20,
-                endRadius: 520
+                startRadius: 10,
+                endRadius: 560
+            )
+            RadialGradient(
+                colors: [Color(red: 0.10, green: 0.82, blue: 0.82).opacity(0.04), Color.clear],
+                center: .topTrailing,
+                startRadius: 10,
+                endRadius: 420
             )
         }
         .ignoresSafeArea()
