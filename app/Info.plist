@@ -8,6 +8,8 @@
     <string>Battery Hub</string>
     <key>CFBundleExecutable</key>
     <string>BatteryHub</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.batteryhub.macos</string>
     <key>CFBundleInfoDictionaryVersion</key>

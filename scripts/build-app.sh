@@ -40,6 +40,9 @@ mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
 cp "${ROOT}/app/.build/release/BatteryHub" "${APP_DIR}/Contents/MacOS/BatteryHub"
 strip -x "${APP_DIR}/Contents/MacOS/BatteryHub" || true
 cp "${ROOT}/app/Info.plist" "${APP_DIR}/Contents/Info.plist"
+if [[ -f "${ROOT}/app/Resources/AppIcon.icns" ]]; then
+  cp "${ROOT}/app/Resources/AppIcon.icns" "${APP_DIR}/Contents/Resources/AppIcon.icns"
+fi
 
 echo "==> 5. Ad-hoc signing bundle"
 codesign --force --deep --sign - "${APP_DIR}"

@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Download DMG](https://img.shields.io/badge/Download-DMG%20(478%20KB)-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/one-DHia/battery-hub-macos/releases/latest)
+[![Download DMG](https://img.shields.io/badge/Download-DMG%20(2.3%20MB)-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/one-DHia/battery-hub-macos/releases/latest)
 [![Release](https://img.shields.io/github/v/release/one-DHia/battery-hub-macos?style=for-the-badge&color=30D158)](https://github.com/one-DHia/battery-hub-macos/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black?style=for-the-badge&logo=apple)](https://github.com/one-DHia/battery-hub-macos)
 [![Core](https://img.shields.io/badge/Rust-UniFFI%20Core-DEA584?style=for-the-badge&logo=rust&logoColor=black)](#part-2--for-developers-technical)
@@ -40,10 +40,10 @@ If you own a wireless mouse, mechanical keyboard, gaming headset, or controller,
 | **History charts** | **24-hour** and **7-day** battery charts to see how fast each device drains |
 | **Works with many brands** | Auto-detects Logitech, Razer, SteelSeries, HyperX, Corsair, PlayStation, Nintendo, and more — plus a **Set up** scanner for unknown devices |
 | **6 languages** | English, Español, 简体中文, עברית (RTL), Português, and Русский |
-| **Tiny & private** | Only **478 KB** to download, runs **100% offline**, no account, no ads, no tracking |
+| **Tiny & private** | Only **2.3 MB** to download (including Retina icon), runs **100% offline**, no account, no ads, no tracking |
 
 ### Download & Install (DMG)
-1. Download **`Battery-Hub-macOS-2.1.4-arm64.dmg`** from the [latest release](https://github.com/one-DHia/battery-hub-macos/releases/latest) *(478 KB · Apple Silicon `arm64` · macOS 14+)*.
+1. Download **`Battery-Hub-macOS-2.1.4-arm64.dmg`** from the [latest release](https://github.com/one-DHia/battery-hub-macos/releases/latest) *(2.3 MB · Apple Silicon `arm64` · macOS 14+)*.
 2. Double-click the `.dmg` file to open it.
 3. Drag **Battery Hub** into your **Applications** folder and launch it.
 
@@ -65,7 +65,7 @@ If you own a wireless mouse, mechanical keyboard, gaming headset, or controller,
 | App type | Typical download size | Runtime |
 | --- | :---: | --- |
 | Typical Electron app | ~120–180 MB | Chromium + Node.js |
-| **Battery Hub for macOS** | **478 KB** (`.dmg`) / **600 KB** (`.app`) | **Native Rust + SwiftUI** |
+| **Battery Hub for macOS** | **2.3 MB** (`.dmg`) / **2.5 MB** (`.app`, `697 KB` binary) | **Native Rust + SwiftUI** |
 
 ---
 
@@ -136,7 +136,7 @@ cargo test --lib
 shasum -a 256 Battery-Hub-macOS-2.1.4-arm64.dmg
 ```
 ```text
-0cf331179afeb5741f08012f47257f2060eeca9df8bc9a0f88e219cb5a1e46de  Battery-Hub-macOS-2.1.4-arm64.dmg
+9e8b3150adc104d91fb7493a5d1ce529889bf52f73431106e4aae58dec7bd32b  Battery-Hub-macOS-2.1.4-arm64.dmg
 ```
 
 ### Repository Layout
